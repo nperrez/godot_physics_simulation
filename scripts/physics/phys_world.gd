@@ -12,8 +12,9 @@ func step(dt) -> void:
 		if !body.is_static:
 			if body.position.y > bottom_y:
 				bodies.erase(body);
-			body.linear_velocity = body.linear_velocity + gravity * dt;
-			body.position = body.position + body.linear_velocity * dt;
+			body.linear_velocity += gravity * dt;
+			body.position += body.linear_velocity * dt;
+			body.rotation += body.angular_velocity * dt;
 			body.update_shape();
 			
 	for i in range(bodies.size()):
@@ -44,16 +45,41 @@ func _separate(m: Manifold) -> void:
 	b.update_shape();
 
 func _resolve(m: Manifold) -> void:
-	var a = m.body_a;
-	var b = m.body_b;
-	var n = m.normal;
-	var v_rel = b.linear_velocity - a.linear_velocity;
-	var vn = v_rel.dot(n);
-	if vn > 0:
-		return
+	var a := m.body_a;
+	var b := m.body_b;
+	var n := m.normal;
+	var count := m.contacts.size();
+	var e := minf(a.restitution, b.restitution);
 	
-	var e = min(a.restitution, b.restitution);
-	var j = -(1 + e) * vn / (a.inv_mass + b.inv_mass);
+	var js := PackedFloat32Array();
+	var ras := PackedVector2Array();
+	var rbs := PackedVector2Array();
 	
-	a.linear_velocity -= n * j * a.inv_mass;
-	b.linear_velocity += n * j * b.inv_mass;
+	for c: Vector2 in m.contacts:
+		var ra := c - a.position;
+		var rb := c - b.position;
+		ras.append(ra)
+		rbs.append(rb)
+
+		var va := a.linear_velocity + cross_sv(a.angular_velocity, ra)
+		var vb := b.linear_velocity + cross_sv(b.angular_velocity, rb)
+		var vn := (vb - va).dot(n)
+		if vn > 0.0:
+			js.append(0.0)
+			continue
+
+		var ra_n := ra.cross(n)
+		var rb_n := rb.cross(n)
+		var denom := a.inv_mass + b.inv_mass \
+				+ ra_n * ra_n * a.inv_inertia + rb_n * rb_n * b.inv_inertia
+		js.append(-(1.0 + e) * vn / denom / count)
+		
+	for i in count:
+		var impulse := n * js[i]
+		a.linear_velocity -= impulse * a.inv_mass
+		a.angular_velocity -= ras[i].cross(impulse) * a.inv_inertia
+		b.linear_velocity += impulse * b.inv_mass
+		b.angular_velocity += rbs[i].cross(impulse) * b.inv_inertia
+
+static func cross_sv(w: float, r: Vector2) -> Vector2:
+	return Vector2(-w * r.y, w * r.x);

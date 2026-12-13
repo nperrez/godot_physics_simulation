@@ -71,6 +71,7 @@ func _draw() -> void:
 		if body.shape_type == PhysBody.ShapeType.CIRCLE:
 			draw_circle(body.position, body.radius, body.color, true);
 			draw_circle(body.position, body.radius, Color.BLACK, false, 2, true);
+			draw_line(body.position, body.position + Vector2(body.radius, 0).rotated(body.rotation), Color.BLACK, 2);
 		if body.shape_type == PhysBody.ShapeType.BOX:
 			draw_colored_polygon(body.world_vertices, body.color);
 			var outline: PackedVector2Array = body.world_vertices.duplicate();
