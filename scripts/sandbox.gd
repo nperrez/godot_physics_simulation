@@ -1,7 +1,7 @@
 extends Node2D
-## Input actions (defined in Project Settings -> Input Map):
-##   place_dynamic  - Left mouse   : place a dynamic body
-##   place_static   - Right mouse  : place a static body
+## Input actions:
+##   place_dynamic  - Left mouse   : place dynamic body
+##   place_static   - Right mouse  : place static body
 ##   shape_circle   - 1            : select circle
 ##   shape_box      - 2            : select box
 ##   pause          - Space        : pause / resume
@@ -15,10 +15,20 @@ var paused = false
 static var world = PhysWorld.new()
 var rot = 0;
 
+var new_restitution := 0.2;
+var new_friction := 0.5;
+
+@onready var restitution_slider: HSlider = $UI/RestitutionSlider;
+@onready var restitution_label: Label = $UI/RestitutionLabel;
+@onready var friction_slider: HSlider = $UI/FrictionSlider;
+@onready var friction_label: Label = $UI/FrictionLabel;
+
 func _ready() -> void:
 	create_floor();
 	base_text = help_label.text;
 	_update_label();
+	restitution_slider.value = new_restitution;
+	friction_slider.value = new_friction;
 
 
 func _physics_process(_delta: float) -> void:
@@ -35,10 +45,15 @@ func _unhandled_input(_event: InputEvent) -> void:
 	elif _event.is_action_pressed("place_static"):
 		var pos = get_global_mouse_position();
 		if shape == PhysBody.ShapeType.CIRCLE:
-			world.bodies.append(PhysBody.create_circle(pos, 50, true));
+			var circle = PhysBody.create_circle(pos, 50, true);
+			circle.restitution = new_restitution;
+			circle.friction = new_friction;
+			world.bodies.append(circle);
 		else:
 			var box = PhysBody.create_box(pos, 50, 50, true);
 			box.rotation = rot;
+			box.restitution = new_restitution;
+			box.friction = new_friction;
 			rot = wrapf(rot, 0, TAU);
 			_update_label();
 			box.update_shape();
@@ -46,10 +61,15 @@ func _unhandled_input(_event: InputEvent) -> void:
 	elif _event.is_action_pressed("place_dynamic"):
 		var pos = get_global_mouse_position();
 		if shape == PhysBody.ShapeType.CIRCLE:
-			world.bodies.append(PhysBody.create_circle(pos, 50, false));
+			var circle = PhysBody.create_circle(pos, 50, false);
+			circle.restitution = new_restitution;
+			circle.friction = new_friction;
+			world.bodies.append(circle);
 		else:
 			var box = PhysBody.create_box(pos, 50, 50, false);
 			box.rotation = rot;
+			box.restitution = new_restitution;
+			box.friction = new_friction;
 			rot = wrapf(rot, 0, TAU);
 			_update_label();
 			box.update_shape();
@@ -91,3 +111,13 @@ func create_floor() -> void:
 	
 func _update_label() -> void:
 	help_label.text = base_text + "\nRotation: %d" % roundi(rad_to_deg(rot))
+
+
+func _on_restitution_slider_value_changed(value: float) -> void:
+	new_restitution = value;
+	restitution_label.text = "Restitution: %.2f" % value;
+
+
+func _on_friction_slider_value_changed(value: float) -> void:
+	new_friction = value;
+	friction_label.text = "Friction: %.2f" % value;
